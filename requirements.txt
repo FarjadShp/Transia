@@ -1,0 +1,20 @@
+# --- core ---
+numpy
+requests
+opencv-python-headless
+rapidfuzz
+# --- screen capture ---
+mss
+windows-capture; sys_platform == "win32"
+# --- OCR (PP-OCR on ONNX Runtime). See INSTALL.txt: rapidocr_onnxruntime is installed with --no-deps ---
+pyclipper
+Shapely
+PyYAML
+Pillow
+six
+tqdm
+onnxruntime-directml; sys_platform == "win32"   # GPU on any Windows GPU incl. NVIDIA, no CUDA install. (use `onnxruntime` for CPU only)
+# --- UI / overlay ---
+PySide6
+# --- dev ---
+pytest

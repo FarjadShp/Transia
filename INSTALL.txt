@@ -1,0 +1,15 @@
+Windows 11, Python 3.12 (64-bit) — NOT 3.13: rapidocr_onnxruntime supports only <=3.12
+
+  py -m venv .venv
+  .venv\Scripts\activate
+  pip install -r requirements.txt
+  pip install --no-deps rapidocr_onnxruntime==1.4.4
+
+Why --no-deps: rapidocr_onnxruntime depends on the non-headless `opencv-python`, which conflicts
+with `opencv-python-headless`. All its real dependencies are already listed in requirements.txt.
+
+GPU (NVIDIA): onnxruntime-directml (already in requirements) uses the GPU through DirectX 12; no CUDA
+or cuDNN install is needed. onnxruntime, onnxruntime-directml and onnxruntime-gpu must NOT be installed
+together. Transia measures CPU vs GPU on first start and uses whichever reads correctly and is faster.
+
+Tests:  python -m pytest -q tests
