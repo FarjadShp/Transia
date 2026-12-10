@@ -12,6 +12,7 @@ from .kit import compact_combos
 from .pages_a import EnginesPage, HomePage, RegionsPage
 from .pages_b import AppearancePage, GeneralPage, HotkeysPage, PromptsPage, TMPage
 from .pages_c import AboutPage, ProfilesPage
+from .pages_tts import SpeechPage
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
 
@@ -20,7 +21,7 @@ class MainWindow(QMainWindow):
     NAV = [("صفحه اصلی", HomePage), ("پروفایل‌های بازی", ProfilesPage), ("موتورهای ترجمه", EnginesPage),
            ("محدوده‌های ترجمه", RegionsPage), ("بانک ترجمه", TMPage), ("ظاهر زیرنویس", AppearancePage),
            ("هوش مصنوعی و پرامپت", PromptsPage), ("میانبرها", HotkeysPage), ("تنظیمات عمومی", GeneralPage),
-           ("درباره‌ی برنامه", AboutPage)]
+           ("استودیوی گفتار", SpeechPage), ("درباره‌ی برنامه", AboutPage)]
 
     def __init__(self, app, with_tray: bool = True):
         super().__init__()

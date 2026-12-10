@@ -61,6 +61,8 @@ def main() -> int:
     core.start_ocr_selection()
     win = MainWindow(core)
     win.show()
+    core.updates.finished.connect(lambda r: core.status.emit(r.message) if r.status == "available" else None)
+    core.updates.maybe_auto_check()              # only if the user enabled it (default: off)
     try:
         return app.exec()
     except Exception:

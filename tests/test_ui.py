@@ -47,7 +47,7 @@ def win(tmp_path, qapp):
 def test_all_pages_build_render_and_screenshots(win):
     w, core, _ = win
     OUT.mkdir(exist_ok=True)
-    assert w.nav.count() == 10
+    assert w.nav.count() == 11          # 0.2.0: + «استودیوی گفتار»
     for i in range(w.nav.count()):
         w.show_page(i)
         QTest.qWait(30)

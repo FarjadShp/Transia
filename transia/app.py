@@ -25,11 +25,14 @@ from .core.secrets import SecretStore
 from .core.service import TranslationService
 from .core.speaker import SpeakerColors
 from .core.tm import BankManager
+from .core.updater import UpdateController
 from .ocr.base import OcrResult
 from .ocr.select import cache_entry, select_engine
 from .ocr.rapid import available_providers
 from .overlay.manager import OverlayManager
 from .overlay.selector import RegionSelector
+from .tts.studio import SpeechStudio
+from . import __version__
 
 ACTIONS = ("toggle_live", "select_region", "translate_once", "toggle_overlay", "pause", "open_settings")
 
@@ -72,6 +75,8 @@ class TransiaApp(QObject):
         self.regions.migrate()                              # regions from older versions -> the profile active now
         self.profiles.migrate()
         self._loading_profile = False
+        self.speech = SpeechStudio(self.dir, self.settings, self.secrets, self.profiles, parent=self)   # idle until the user enables it
+        self.updates = UpdateController(self.settings, __version__, parent=self)
         self._filter_cache: tuple = ((), lambda t: t)
         self.colors = SpeakerColors(self.settings.get("speakers.colors", {}), enabled=bool(self.settings.get("speakers.enabled", True)))
         self._http = http
@@ -95,6 +100,7 @@ class TransiaApp(QObject):
                                           min_letters=int(self.settings.get("ocr.min_letters", 3)))
         self.overlay = OverlayManager(self.settings, self.colors, self._monitors, self)
         self.runner = self._make_runner()
+        self.speech.policy_changed.connect(lambda: self.overlay.clear_all() if self.speech.subtitles_suppressed() else None)
         self.selector = RegionSelector(self)
         self.selector.finished.connect(self._on_selected)
         self._pending_select = "region"
@@ -133,6 +139,13 @@ class TransiaApp(QObject):
         for s in result.sentences:
             if s.translation and s.origin != "skipped":
                 self._context.append(s.source)
+        try:
+            self.speech.on_translation(result)               # independent of the subtitle: never breaks translation
+        except Exception:
+            import logging
+            logging.getLogger("transia.tts").exception("speech studio")
+        if self.speech.subtitles_suppressed():               # 'read only' mode: the text goes to the speech studio, not on screen
+            return
         self.overlay.show(rid, result, rect, source)
 
     def _make_runner(self) -> LiveRunner:
@@ -194,6 +207,7 @@ class TransiaApp(QObject):
             self._load_profile_capture()                      # this game's window ...
             self.runner.clear_all()                           # ... and its regions replace the previous game's
             self.overlay.clear_all()
+            self.speech.on_profile_changed()
             self.profile_changed.emit()
             self.regions_changed.emit()
         elif key == "general.offline_only":
@@ -387,6 +401,7 @@ class TransiaApp(QObject):
     # ---- shutdown ----------------------------------------------------------------------------------------------------
     def shutdown(self) -> None:
         try:
+            self.speech.shutdown()
             self.runner.stop()
         finally:
             self.hotkeys.stop()

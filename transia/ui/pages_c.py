@@ -6,32 +6,20 @@ import sys
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QVBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPushButton)
 
 from .. import APP_NAME, AUTHORS, __version__
+from ..core import libinfo
 from ..core.profiles import DEFAULT_LABEL, ProfileError
+from ..core.updater import RELEASES_URL
 from .kit import Card, Page, button_grid, choose, confirm, label
-
-# name, purpose, licence  (licences read from each package's own metadata)
-LIBRARIES = [
-    ("PySide6 (Qt 6)", "رابط کاربری و پنجره‌ی نمایش ترجمه", "LGPL-3.0 / GPL"),
-    ("RapidOCR + مدل‌های PP-OCR", "تشخیص متن روی صفحه (OCR)، کاملاً محلی", "Apache-2.0"),
-    ("ONNX Runtime (CPU / DirectML)", "اجرای مدل‌های OCR روی CPU یا کارت گرافیک", "MIT"),
-    ("OpenCV (headless)", "پردازش تصویر", "Apache-2.0"),
-    ("NumPy", "محاسبات عددی و مقایسه‌ی تصویر", "BSD-3-Clause"),
-    ("windows-capture", "ضبط تصویر پنجره و صفحه (Windows Graphics Capture / DXGI)", "MIT"),
-    ("mss", "ضبط تصویر صفحه (روش جایگزین)", "MIT"),
-    ("Requests", "ارتباط با سرویس‌های ترجمه", "Apache-2.0"),
-    ("RapidFuzz", "مقایسه‌ی سریع متن‌ها", "MIT"),
-    ("Pillow · Shapely · pyclipper · PyYAML", "وابستگی‌های OCR", "MIT-CMU · BSD-3-Clause · MIT · MIT"),
-    ("فونت وزیر (Vazirmatn)", "فونت رابط کاربری و ترجمه", "SIL OFL 1.1"),
-]
 
 PERMISSIONS = [
     ("ضبط تصویر صفحه یا پنجره‌ی بازی", "فقط برای خواندن متن (OCR). تصویر هرگز ذخیره یا ارسال نمی‌شود؛ OCR روی همین رایانه انجام می‌شود."),
     ("میانبرهای سراسری صفحه‌کلید", "تا بتوانید داخل بازی ترجمه را روشن/خاموش کنید. فقط همان ترکیب‌هایی که خودتان تعریف کرده‌اید ثبت می‌شود؛ ورودی صفحه‌کلید ضبط نمی‌شود."),
-    ("اتصال به اینترنت", "فقط هنگام استفاده از موتور آنلاین (Google، Yandex، Gemini، OpenAI). فقط متنِ شناسایی‌شده ارسال می‌شود. با موتور محلی یا بانک ترجمه نیازی به اینترنت نیست."),
+    ("اتصال به اینترنت", "فقط هنگام استفاده از موتور آنلاین ترجمه یا گفتار (Google، Yandex، Gemini، OpenAI، Edge TTS، Azure) یا هنگام «بررسی به‌روزرسانی» و دانلودِ مدلِ آفلاین به درخواست خودتان. فقط متنِ شناسایی‌شده یا ترجمه‌شده ارسال می‌شود. با موتور محلی یا بانک ترجمه نیازی به اینترنت نیست."),
+    ("پخش صدا", "فقط وقتی «استودیوی گفتار» را روشن کرده باشید؛ صدای تولیدشده در کش پوشه‌ی داده‌ها نگه‌داری می‌شود و از تنظیمات قابل پاک‌کردن است."),
     ("پنجره‌ی شفاف روی صفحه", "برای نمایش ترجمه. کلیک را از خود عبور می‌دهد و فوکوس بازی را نمی‌گیرد."),
     ("ذخیره‌ی فایل‌ها", "تنظیمات، بانک ترجمه، پروفایل‌ها و گزارش خطا در پوشه‌ی داده‌های برنامه (%APPDATA%\\Transia)."),
     ("ذخیره‌ی امن کلید API", "کلیدها با رمزنگاری حساب کاربری ویندوز (DPAPI) نگه‌داری می‌شوند."),
@@ -233,11 +221,43 @@ class AboutPage(Page):
         title = label(f"{APP_NAME}", "h1")
         col.add(title)
         col.add(label(f"نسخه {__version__}", "muted"))
-        col.add(label("مترجم زنده‌ی متن روی صفحه برای بازی‌ها و برنامه‌ها", ""))
+        col.add(label("مترجم زنده‌ی متن روی صفحه برای بازی‌ها و برنامه‌ها", "", True))
         row.addWidget(logo)
         row.addWidget(col, 1)
         head.add(row)
         self.body.addWidget(head)
+
+        # update check lives in the header card (left side, where the logo/title row had free space)
+        upbox = QVBoxLayout()
+        upbox.setSpacing(8)
+        upbox.setContentsMargins(0, 14, 0, 0)                       # a little lower than the card's top edge
+        self.up_msg = label(f"نسخه‌ی فعلی: {__version__}", "muted", True)
+        self.up_msg.setMinimumHeight(self.up_msg.fontMetrics().lineSpacing() * 3 + 6)   # fixed room for a 3-line status: no height jumps
+        self.up_msg.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        upbox.addWidget(self.up_msg)
+        self.b_check = QPushButton("بررسی به‌روزرسانی")
+        self.b_open = QPushButton("مشاهده و دریافت نسخه جدید")
+        self.b_open.setObjectName("primary")
+        self.b_open.hide()
+        _keep = self.b_open.sizePolicy()
+        _keep.setRetainSizeWhenHidden(True)                         # showing/hiding it must not change the card height
+        self.b_open.setSizePolicy(_keep)
+        self.b_check.clicked.connect(lambda: app.updates.check())
+        self.b_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(RELEASES_URL)))
+        self.auto_up = QCheckBox("خودکار")
+        self.auto_up.setToolTip("هنگام اجرای برنامه، نسخه‌ی جدید به‌صورت خودکار بررسی شود (پیش‌فرض: خاموش)")
+        self.auto_up.setChecked(bool(app.settings.get("updates.auto_check", False)))
+        self.auto_up.toggled.connect(lambda v: app.settings.set("updates.auto_check", bool(v)))
+        line = QHBoxLayout()
+        line.addWidget(self.auto_up)
+        line.addWidget(self.b_check, 1)
+        upbox.addLayout(line)
+        upbox.addWidget(self.b_open)
+        upbox.addStretch(1)
+        row.addLayout(upbox, 1)
+        self.ver_lab = self.up_msg                                  # (kept name: the status line starts with the current version)
+        app.updates.busy_changed.connect(self._up_busy)
+        app.updates.finished.connect(self._up_done)
 
         intro = Card("معرفی")
         intro.add(label("این برنامه متن‌های روی صفحه‌ی بازی یا هر برنامه‌ای را با OCR می‌خواند، ترجمه می‌کند و ترجمه‌ی فارسی را همان لحظه روی صفحه نشان می‌دهد؛ "
@@ -271,16 +291,92 @@ class AboutPage(Page):
         tech.add(button_grid([b1, b2], 2))
         self.body.addWidget(tech)
 
-        libs = Card("کتابخانه‌ها و پروژه‌های متن‌باز", "این برنامه روی پروژه‌های متن‌باز زیر ساخته شده است؛ مجوز هرکدام کنارش آمده:")
-        rows = "".join(f"<tr><td style='padding:3px 8px'><b>{n}</b></td><td style='padding:3px 8px'>{u}</td>"
-                       f"<td style='padding:3px 8px' dir='ltr'>{l}</td></tr>" for n, u, l in LIBRARIES)
-        t = label(f"<table width='100%'>{rows}</table>", "", True)
-        t.setTextFormat(Qt.TextFormat.RichText)
-        libs.add(t)
-        libs.add(label("سرویس‌های ترجمه‌ی Google، Yandex، Gemini و OpenAI متعلق به شرکت‌های خودشان هستند و استفاده از آن‌ها مشمول شرایط همان سرویس‌هاست.", "muted", True))
-        self.body.addWidget(libs)
+        self.libs = Card("کتابخانه‌ها و پروژه‌های متن‌باز", "نسخه‌ها از بسته‌های نصب‌شده‌ی همین اجرا خوانده می‌شوند؛ مجوز و پیوند هرکدام کنارش آمده:")
+        self.libs_html = label("", "", True)
+        self.libs_html.setTextFormat(Qt.TextFormat.RichText)
+        self.libs_html.setOpenExternalLinks(True)
+        self.libs.add(self.libs_html)
+        self.libs_missing = label("", "muted", True)
+        self.libs.add(self.libs_missing)
+        self.body.addWidget(self.libs)
+        self.internal = Card("بخش‌های ساخته‌شده توسط Transia", "این‌ها کتابخانه‌ی شخص ثالث نیستند؛ کدشان بخشی از خود برنامه است:")
+        self.internal_html = label("", "", True)
+        self.internal_html.setTextFormat(Qt.TextFormat.RichText)
+        self.internal.add(self.internal_html)
+        self.body.addWidget(self.internal)
+        self.services = Card("سرویس‌های خارجی", "این سرویس‌ها کتابخانه‌ی نصب‌شده نیستند؛ فقط در صورت استفاده‌ی شما و با کلید/درخواست خودتان به آن‌ها وصل می‌شویم و مشمول شرایط خود شرکت‌ها هستند:")
+        self.services_html = label("", "", True)
+        self.services_html.setTextFormat(Qt.TextFormat.RichText)
+        self.services.add(self.services_html)
+        self.body.addWidget(self.services)
+        self.dl = Card("اجزای اختیاری قابل‌دانلود", "جزو Transia نیستند؛ فقط با درخواست شما در پوشه‌ی داده‌ها نصب می‌شوند و در فایل اجرایی برنامه قرار ندارند:")
+        self.dl_html = label("", "", True)
+        self.dl_html.setTextFormat(Qt.TextFormat.RichText)
+        self.dl_html.setOpenExternalLinks(True)
+        self.dl.add(self.dl_html)
+        self.body.addWidget(self.dl)
+        self.notice = Card("اطلاعیه‌های حقوقی")
+        self.notice_lab = label("", "muted", True)
+        self.notice.add(self.notice_lab)
+        self.body.addWidget(self.notice)
         app.ocr_ready.connect(lambda _: self.refresh())
         self.refresh()
+
+    # ---- updates -------------------------------------------------------------------------------------------------
+    def _up_busy(self, busy: bool) -> None:
+        # The button must stay enabled: disabling the focused button makes Qt move the focus to the next focusable widget
+        # (far below, in this page) and the scroll area then scrolls there. UpdateController ignores a second click while busy.
+        if busy:
+            self.up_msg.setText("در حال بررسی GitHub…")
+
+    def _up_done(self, res) -> None:
+        self.b_open.setVisible(res.status == "available")
+        if res.status == "available":
+            self.up_msg.setText(f"نسخه‌ی جدید در دسترس است.\nنسخه‌ی فعلی: {res.current}    نسخه‌ی جدید: {res.latest}")
+        elif res.status == "up_to_date":
+            self.up_msg.setText("برنامه‌ی شما به‌روز است.")
+        else:
+            self.up_msg.setText(res.message or "بررسی نسخه ناموفق بود.")
+
+    # ---- technology tables (data comes from core/libinfo.py) ---------------------------------------------------------------
+    def _fill_tech(self) -> None:
+        td = "style='padding:3px 8px'"
+        rows_, missing = libinfo.collect()
+        rows = []
+        for r in rows_:
+            link = f"<a href='{r.home}'>{r.home.replace('https://', '')}</a>"
+            note = f"<br><span style='color:#8892a6'>{r.lib.note}</span>" if r.lib.note else ""
+            rows.append(f"<tr><td {td}><b>{r.lib.name}</b></td><td {td} dir='ltr'>{r.version}</td><td {td}>{r.lib.purpose}{note}</td>"
+                        f"<td {td} dir='ltr'>{r.license}</td><td {td} dir='ltr'>{link}</td></tr>")
+        from pathlib import Path
+        font = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Vazirmatn-Regular.ttf"
+        fl = libinfo.FONT_LIB
+        rows.append(f"<tr><td {td}><b>{fl.name}</b></td><td {td} dir='ltr'>{libinfo.font_version(font) or '—'}</td><td {td}>{fl.purpose}</td>"
+                    f"<td {td} dir='ltr'>{fl.license}</td><td {td} dir='ltr'><a href='{fl.home}'>{fl.home.replace('https://', '')}</a></td></tr>")
+        head = f"<tr><th {td}>نام</th><th {td}>نسخه</th><th {td}>کاربرد</th><th {td}>مجوز</th><th {td}>پیوند</th></tr>"
+        self.libs_html.setText(f"<table width='100%'>{head}{''.join(rows)}</table>")
+        self.libs_missing.setText("در این محیط نصب نیستند (و پس فعال هم نیستند): " + "، ".join(m.name + (" (فقط ویندوز)" if m.platform else "") for m in missing) if missing else "")
+        self.libs_missing.setVisible(bool(missing))
+        self.internal_html.setText("<br>".join(f"•  <b>{n}</b> — {d}" for n, d in libinfo.INTERNAL))
+        self.services_html.setText("<br>".join(f"•  <b>{n}</b> — {d}" for n, d in libinfo.SERVICES))
+        rt = getattr(getattr(self.app, "speech", None), "engines", {}).get("piper")
+        info = rt.rt.info() if rt is not None and rt.rt.is_installed() else None
+        prow = libinfo.piper_runtime_rows(info)
+        if prow:
+            self.dl_html.setText("<table width='100%'>" + "".join(
+                f"<tr><td {td}><b>{n}</b></td><td {td} dir='ltr'>{v}</td><td {td} dir='ltr'>{l}</td><td {td} dir='ltr'><a href='{u}'>{u.replace('https://', '')}</a></td></tr>"
+                for n, v, l, u in prow) + "</table>")
+        else:
+            self.dl_html.setText("موتور Piper نصب نیست (از «استودیوی گفتار ← مدل‌های آفلاین» قابل نصب است). پس از نصب، نسخه و مجوز واقعی اینجا نمایش داده می‌شود.")
+        active = {r.lib.name for r in rows_}
+        notes = ["کتابخانه‌ها هرکدام تحت مجوز خودشان به‌کار رفته‌اند؛ متن کامل مجوزها همراه خود بسته‌ها (فایل‌های metadata / LICENSE) موجود است. "
+                 "PySide6 با مجوز LGPL-3.0 استفاده می‌شود و کاربر می‌تواند آن را با نسخه‌ی دیگری جایگزین کند."]
+        if "edge-tts" in active:
+            notes.append("edge-tts تحت LGPL-3.0 و به‌صورت کتابخانه‌ی جداگانه‌ی قابل‌جایگزینی استفاده می‌شود؛ سرویس Edge TTS متعلق به مایکروسافت و غیررسمی است.")
+        notes.append("Piper با مجوز GPL-3.0-or-later منتشر شده است. Transia آن را داخل بسته‌ی اصلی قرار نمی‌دهد و فقط به درخواست شما از منابع رسمی دانلود و در فرایندی جدا اجرا می‌کند؛ "
+                     "متن مجوز همراه بسته‌ی نصب‌شده است. اینکه این روش توزیع/اجرا با GPL و مجوز خود Transia سازگار است یا نه، هنوز تصمیم حقوقی جداگانه می‌خواهد و در اینجا ادعا نمی‌شود. "
+                     "مدل‌های صوتی هرکدام مجوز مستقل دارند (کارت مدل کنار هر مدل ذخیره می‌شود).")
+        self.notice_lab.setText("\n\n".join(notes))
 
     def tech_plain(self) -> str:
         from PySide6 import __version__ as pyside
@@ -291,6 +387,7 @@ class AboutPage(Page):
 
     def refresh(self) -> None:
         self.tech_text.setText(self.tech_plain().replace("\n", "<br>"))
+        self._fill_tech()
 
     def on_show(self) -> None:
         self.refresh()

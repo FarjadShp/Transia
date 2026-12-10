@@ -1,0 +1,10 @@
+# Optional speech-engine dependencies (Speech Studio). Transia runs without any of them.
+#     pip install -r requirements-tts.txt
+
+# Microsoft Edge TTS (online, no API key)        licence: LGPL-3.0
+edge-tts
+
+# Piper TTS is NOT installed with pip any more: Transia downloads a private Python + piper-tts (GPL-3.0-or-later) on request
+# from "Speech Studio -> Offline models -> Install Piper engine", and runs it in a separate process.
+# Azure Speech, Gemini TTS, OpenAI TTS use plain HTTPS (requests, already required). Windows SAPI needs nothing extra.
+# eSpeak NG is a separate program: https://github.com/espeak-ng/espeak-ng

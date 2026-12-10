@@ -13,3 +13,9 @@ or cuDNN install is needed. onnxruntime, onnxruntime-directml and onnxruntime-gp
 together. Transia measures CPU vs GPU on first start and uses whichever reads correctly and is faster.
 
 Tests:  python -m pytest -q tests
+
+Speech Studio (optional, off by default)
+  pip install edge-tts                         # Microsoft Edge TTS (online)
+  Piper (offline): nothing to pip-install. Inside Transia: Speech Studio -> Offline models -> "Install Piper engine" (downloads a private
+  Python + Piper, ~75 MB, on request), then download a voice model.
+  The other engines (Azure / Gemini / OpenAI / Windows SAPI / eSpeak NG) need no Python package.

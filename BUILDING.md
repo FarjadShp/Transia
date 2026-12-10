@@ -53,3 +53,17 @@ Keep the entire `dist\Transia` directory together. `Transia.exe` is not intended
 - Test on a clean Windows 11 machine without Python installed.
 - Zip the complete `dist\Transia` folder and attach that ZIP to the GitHub Release.
 - Keep build outputs out of the Git repository; `.gitignore` excludes `build/` and `dist/`.
+
+## Speech Studio and the EXE (0.2.0)
+
+The speech engines are optional and are imported lazily, so PyInstaller cannot see them. Decide per build:
+
+- **Standard build (recommended, command above):** no extra flags. Azure Speech, Gemini TTS, OpenAI TTS, Windows SAPI and eSpeak NG work
+  (they use `requests` / PowerShell / an external program). Edge TTS and Piper are reported as "not installed" in the Speech Studio page.
+- **With Edge TTS:** `pip install edge-tts` in the build environment and add `--collect-all edge_tts --hidden-import edge_tts`.
+- **Piper:** nothing is bundled. The EXE contains only a small client; Piper (GPL-3.0-or-later) and a private Python are downloaded by the user at
+  run time into the data folder and executed as a separate process (`transia/tts/piper_runtime.py`, pins in `piper_lock.py`). The build must NOT
+  include `piper_tts`/`piper` (it never imports them). Whether this arrangement satisfies the GPL for your distribution is a legal decision, see the report.
+- Voice models are never part of the build: they are downloaded by the user into `%APPDATA%\Transia\tts\models`.
+- Version: the single source is `transia/__version__` (`transia/__init__.py`); the About page, window title and the update check read it.
+  The build has no version-resource file, so the EXE's file-properties version is not set by this repository.

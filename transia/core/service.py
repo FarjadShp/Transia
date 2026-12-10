@@ -25,6 +25,7 @@ from ..engines.base import EngineContext, TranslationEngine
 from ..engines.errors import AuthError, Cancelled, EngineError, NetworkError
 from .normalize import clean_display, has_letters, split_sentences
 from .speaker import SpeakerSplit, split_speaker, split_speaker_multiline
+from .speaker_rule import normalize_separator_layout
 from .tm import TranslationMemory
 
 ORIGIN_TM, ORIGIN_ENGINE, ORIGIN_UNAVAILABLE, ORIGIN_SKIPPED = "tm", "engine", "unavailable", "skipped"
@@ -88,6 +89,8 @@ class TranslationService:
         game: str = "", glossary: dict[str, str] | None = None, context_lines: list[str] | None = None,
         is_current: Callable[[], bool] = lambda: True, detect_separator: bool = True,
     ) -> BlockResult:
+        if detect_separator:                                       # "NAME / ----- / text" -> "NAME: text": same parser, colour and style as the colon form
+            text = normalize_separator_layout(text)
         split: SpeakerSplit | None = split_speaker_multiline(text, known_speakers) if detect_separator else None
         if split is None:
             split = split_speaker(clean_display(text), known_speakers)

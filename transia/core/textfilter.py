@@ -12,6 +12,8 @@ import re
 from typing import Callable
 
 from .normalize import has_letters
+from .speaker import looks_like_name
+from .speaker_rule import is_noisy_rule
 
 # scripts written without spaces between words: no "whole word" boundary can be applied there
 _NO_SPACES = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\u0e00-\u0eff\u1780-\u17ff]")
@@ -55,5 +57,7 @@ def build_filter(words: list[str], inline: bool = True, case_sensitive: bool = F
                 new = "" if whole_line.match(line.strip()) else line.strip()
             if new and has_letters(new, 1):
                 out.append(new)
+            elif new and out and is_noisy_rule(new) and looks_like_name(out[-1]):
+                out.append(new)                                # keep the rule under a speaker name: speaker detection needs it
         return "\n".join(out)
     return apply
