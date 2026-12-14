@@ -171,4 +171,4 @@ Transia is developed by **FarjadShp (Ali)** with AI-assisted development support
 
 Transia uses third-party libraries and assets with their own licenses. See the relevant package metadata and license files in the repository. The bundled Vazirmatn font is licensed under **SIL Open Font License 1.1**; its license is included in `transia/assets/fonts/`.
 
-The Transia source code does not currently declare a project-wide license. Until a license is added, public availability of this repository does not automatically grant permission to reuse, modify, or redistribute the project. Third-party components retain their own licenses. Piper is distributed separately by the user-requested optional runtime and is licensed under GPL-3.0-or-later; review its license and the applicable voice-model license before redistribution.
+modify, or redistribute the project. Third-party components retain their own licenses. Piper is distributed separately by the user-requested optional runtime and is licensed under GPL-3.0-or-later; review its license and the applicable voice-model license before redistribution.
