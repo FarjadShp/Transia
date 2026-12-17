@@ -38,6 +38,7 @@ class Secrets:
 def make_app(tmp_path, qapp, **kw):
     cap, ocr, api = FakeCapture(), FakeOcr(), FakeApi()
     app = TransiaApp(tmp_path, capture=cap, ocr_engine=ocr, hotkey_api_factory=lambda: api, monitors=lambda: MON, **kw)
+    app.settings.set("general.ui_language", "fa", save=False)       # the existing assertions are written against the Persian source text
     return app, cap, ocr, api
 
 

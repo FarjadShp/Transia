@@ -10,15 +10,18 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineE
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView, QAbstractItemView,
                                QInputDialog, QSpinBox)
 
-from ..core.engine_factory import ENGINE_LABELS, build_engine
+from ..core.engine_factory import ENGINE_LABELS, UNOFFICIAL, build_engine
+from ..engines import ENGINES
 from ..core.profiles import ProfileError
+from ..i18n import tr, trf
 from ..core.regions import resolve
-from .kit import Card, Page, button_grid, label, selected_row, side_button, wide_field
+from .kit import Card, Page, button_grid, label, selected_row, set_state, side_button, wide_field
 
 LANGS = [("English — انگلیسی", "en"), ("日本語 — ژاپنی", "ja"), ("한국어 — کره‌ای", "ko"), ("中文 — چینی", "zh"),
          ("Русский — روسی", "ru"), ("Deutsch — آلمانی", "de"), ("Français — فرانسوی", "fr"), ("Español — اسپانیایی", "es"),
          ("Italiano — ایتالیایی", "it"), ("Português — پرتغالی", "pt"), ("Türkçe — ترکی", "tr"), ("العربية — عربی", "ar"),
          ("فارسی", "fa")]
+AUTO_LANG = ("تشخیص خودکار زبان مبدأ", "auto")      # offered only by engines that detect the source language themselves
 
 
 class HomePage(Page):
@@ -135,20 +138,22 @@ class HomePage(Page):
         eng = a.current_engine()
         health = eng.health() if eng is not None else ""
         self.vals["api"].setText(("آزمایش نشده" if ok is None else a.api_message) + (f"\n{health}" if health else ""))
-        self.vals["api"].setStyleSheet("" if ok is None else "color: #7ee8a6;" if ok else "color: #ff8a8a;")
+        set_state(self.vals["api"], "" if ok is None else "ok" if ok else "err")
         self.vals["ocr"].setText(a.ocr_summary or "در حال آماده‌سازی…")
         notes = getattr(a.capture, "notes", None)
         self.vals["capture"].setText((getattr(a.capture, "active", "") or "—") + (f"   ({notes[-1]})" if notes else ""))
         game = st.get("general.game", "") or "عمومی"
         self.vals["game"].setText(game)
-        self.vals["tm"].setText(f"{a.service.write_tm.count():,} جمله   •   از بانک: {a.service.stats['tm_hits']:,}   •   درخواست موتور: {a.service.stats['engine_sentences']:,}")
+        self.vals["tm"].setText(trf("{n} جمله   •   از بانک: {h}   •   درخواست موتور: {e}", n=f"{a.service.write_tm.count():,}",
+                                    h=f"{a.service.stats['tm_hits']:,}", e=f"{a.service.stats['engine_sentences']:,}"))
         t = a.runner.last_timing
         self.vals["lat"].setText("—" if not t else
-                                 f"مجموع {t['total_ms']:.0f} ms   =   تشخیص تغییر {t['detect_ms']:.0f}  +  OCR {t['ocr_ms']:.0f}  +  ترجمه {t['translate_ms']:.0f}"
-                                 + ("   (از بانک، بدون اینترنت)" if t["from_bank"] else f"   (پاسخ موتور {t['engine_ms']:.0f} ms)"))
+                                 trf("مجموع {total} ms   =   تشخیص تغییر {d}  +  OCR {o}  +  ترجمه {t}", total=f"{t['total_ms']:.0f}", d=f"{t['detect_ms']:.0f}",
+                                     o=f"{t['ocr_ms']:.0f}", t=f"{t['translate_ms']:.0f}")
+                                 + (tr("   (از بانک، بدون اینترنت)") if t["from_bank"] else trf("   (پاسخ موتور {ms} ms)", ms=f"{t['engine_ms']:.0f}")))
         self._update_profile_info()
         regs = a.regions.all()
-        self.vals["regions"].setText(f"{len(a.regions.enabled())} از {len(regs)}")
+        self.vals["regions"].setText(trf("{a} از {b}", a=len(a.regions.enabled()), b=len(regs)))
 
     def on_show(self) -> None:
         self.refresh()
@@ -169,7 +174,10 @@ class EnginesPage(Page):
         self.combo.setCurrentIndex(max(0, self.combo.findData(st.get("general.engine", "gemini"))))
         self.combo.currentIndexChanged.connect(self._engine_changed)
         c.row("موتور فعال", self.combo)
+        self.kind = label("", "muted", True)             # official / unofficial connection + limits of the chosen engine
+        c.add(self.kind)
         self.src, self.tgt = QComboBox(), QComboBox()
+        self.src.addItem(*AUTO_LANG)
         for lab, code in LANGS:
             self.src.addItem(lab, code)
             self.tgt.addItem(lab, code)
@@ -266,7 +274,7 @@ class EnginesPage(Page):
             return
         btn.setEnabled(False)
         btn.setText("در حال دریافت…")
-        status.setStyleSheet("")
+        set_state(status, "")
         status.setText("در حال گرفتن فهرست مدل‌ها از سرور…")
 
         def work():
@@ -281,7 +289,7 @@ class EnginesPage(Page):
         btn.setEnabled(True)
         btn.setText("⟳ دریافت مدل‌ها")
         if models is None:
-            status.setStyleSheet("color: #ff8a8a;")
+            set_state(status, "err")
             status.setText(f"دریافت فهرست ناموفق بود: {err}")
             return
         keep = combo.currentText()
@@ -293,7 +301,7 @@ class EnginesPage(Page):
         self.app.settings.set(f"engines.{eid}.models", list(models), save=False)
         self.app.settings.set(f"engines.{eid}.models_at", time.time())
         note = "" if not keep or keep in models else "   — مدل فعلی شما در فهرست نیست؛ ممکن است قدیمی یا اشتباه نوشته شده باشد."
-        status.setStyleSheet("color: #7ee8a6;" if not note else "color: #ffc266;")
+        set_state(status, "ok" if not note else "warn")
         status.setText(f"{len(models):,} مدل دریافت شد ✓{note}")
 
     def _json(self, key: str) -> QLineEdit:
@@ -306,11 +314,11 @@ class EnginesPage(Page):
                 v = json.loads(e.text() or "{}")
                 if not isinstance(v, dict):
                     raise ValueError
-                e.setStyleSheet("")
+                set_state(e, "")
                 e.setToolTip("")
                 st.set(key, v)
             except ValueError:
-                e.setStyleSheet("border-color: #ff7b7b;")
+                set_state(e, "err")
                 e.setToolTip("باید یک شیء JSON معتبر باشد، مثل {\"temperature\": 0.3}")
         e.editingFinished.connect(done)
         return e
@@ -360,8 +368,36 @@ class EnginesPage(Page):
         return self._web_card("yandex_free", "Yandex Translate — بدون کلید",
                               "ترجمه بدون نیاز به کلید API، از طریق سرویس عمومی ترجمه‌ی Yandex. این سرویس API رسمی نیست و ممکن است تغییر کند.")
 
+    def _build_deepl_free(self) -> QWidget:
+        return self._web_card("deepl_free", "DeepL — بدون کلید (غیررسمی)",
+                              "ترجمه بدون کلید API و بدون ثبت‌نام، از طریق همان مسیر وبی که خود DeepL استفاده می‌کند. این مسیر API رسمی نیست؛ ممکن است هر زمان تغییر کند، "
+                              "با خطای ۴۲۹ محدود شود یا بسته شود و استفاده از آن ممکن است با شرایط استفاده‌ی DeepL مغایر باشد. پایدار و رایگان‌بودن آن تضمین نمی‌شود. "
+                              "پشتیبانی فارسی روی این مسیر باید در عمل آزمایش شود (دکمه‌ی «آزمایش اتصال»)؛ اگر نپذیرفت، از Google، Microsoft یا کلید رسمی DeepL استفاده کنید.")
+
+    def _build_microsoft_free(self) -> QWidget:
+        return self._web_card("microsoft_free", "Microsoft Translator — بدون کلید (غیررسمی)",
+                              "ترجمه بدون کلید API و بدون ثبت‌نام، از طریق سرویس ترجمه‌ی مرورگر Edge (یک توکن کوتاه‌مدت خودکار گرفته می‌شود). "
+                              "این مسیر API رسمی نیست؛ ممکن است تغییر کند یا محدود شود و سهمیه‌ی تضمین‌شده ندارد. زبان فارسی (fa) به‌عنوان مبدأ و مقصد پشتیبانی می‌شود.")
+
+    def _build_deepl_api(self) -> QWidget:
+        c = Card("DeepL — API رسمی", "پایدارترین روش. کلید را از حساب DeepL بگیرید (طرح رایگان هم وجود دارد؛ کلیدهای رایگان با «:fx» تمام می‌شوند).")
+        self.dl_key = self._key_field("deepl_api")
+        c.row("کلید API", self.dl_key)
+        c.add(label("اگر DeepL جفت‌زبان انتخاب‌شده (مثلاً فارسی) را برای حساب شما نپذیرد، پیام خطای روشن نمایش داده می‌شود.", "muted", True))
+        return c
+
+    def _build_microsoft_api(self) -> QWidget:
+        c = Card("Microsoft Translator — API رسمی (Azure)", "پایدارترین روش. یک منبع Translator در Azure بسازید و کلید آن را وارد کنید (طرح رایگان F0 وجود دارد).")
+        self.ms_key = self._key_field("microsoft_api")
+        c.row("کلید API", self.ms_key)
+        self.ms_region = self._text("engines.microsoft_api.region", "", "مثلاً westeurope (برای منبع‌های منطقه‌ای لازم است)")
+        c.row("منطقه (Region)", self.ms_region)
+        self.ms_endpoint = self._text("engines.microsoft_api.endpoint", "", "اختیاری — خالی = آدرس پیش‌فرض Microsoft")
+        c.row("آدرس سفارشی", self.ms_endpoint)
+        return c
+
     def show_health(self) -> None:
-        for eid in ("google_free", "yandex_free"):
+        for eid in ("google_free", "yandex_free", "deepl_free", "microsoft_free"):
             lab = getattr(self, f"_health_{eid}", None)
             eng = self.app.current_engine() if self.app.settings.get("general.engine") == eid else None
             if lab is not None:
@@ -431,18 +467,41 @@ class EnginesPage(Page):
         eid = self.combo.currentData()
         self.app.settings.set("general.engine", eid)
         self.stack.setCurrentWidget(self.pages[eid])
+        self._sync_kind(eid)
         self.secure.setText("کلیدها با DPAPI ویندوز (مخصوص همین حساب کاربری) رمزنگاری می‌شوند و داخل تنظیمات ساده ذخیره نمی‌شوند."
                             if self.app.secrets.secure else "هشدار: روی این سیستم ذخیره‌ی امن در دسترس نیست؛ کلیدها در فایلی با دسترسی محدود نگه‌داری می‌شوند.")
         self.result.setText("")
 
+    def _sync_kind(self, eid: str) -> None:
+        """Say plainly whether the chosen connection is official, and keep the 'auto' source offer in step with the engine."""
+        cls = ENGINES.get(eid)
+        auto_ok = bool(cls and cls.auto_source)
+        model = self.src.model()
+        item = model.item(0) if hasattr(model, "item") else None
+        if item is not None:
+            item.setEnabled(auto_ok)
+        if not auto_ok and self.src.currentData() == "auto":
+            self.src.setCurrentIndex(max(0, self.src.findData("en")))              # also stores the new value through the change signal
+        if eid in UNOFFICIAL:
+            self.kind.setText("روش اتصال: غیررسمی (بدون کلید). ممکن است تغییر کند، محدود شود یا از کار بیفتد؛ پایداری، رایگان‌ماندن و مجاز بودن استفاده‌ی تجاری تضمین نمی‌شود.")
+            self.kind.setObjectName("warn")
+        elif eid in ("google_cloud", "deepl_api", "microsoft_api"):
+            self.kind.setText("روش اتصال: رسمی (API با کلید). پایدار و دارای شرایط استفاده‌ی مشخص؛ ممکن است هزینه یا سهمیه داشته باشد.")
+            self.kind.setObjectName("muted")
+        else:
+            self.kind.setText("")
+            self.kind.setObjectName("muted")
+        self.kind.style().unpolish(self.kind)
+        self.kind.style().polish(self.kind)
+
     def _test(self) -> None:
         self.result.setText("در حال آزمایش…")
-        self.result.setStyleSheet("")
+        set_state(self.result, "")
         self.app.check_engine()
 
     def _checked(self, ok: bool, msg: str) -> None:
         self.result.setText(msg)
-        self.result.setStyleSheet("color: #7ee8a6;" if ok else "color: #ff8a8a;")
+        set_state(self.result, "ok" if ok else "err")
         self.show_health()
 
 

@@ -27,6 +27,8 @@ class TranslationEngine(ABC):
     uses_prompt: bool = False    # LLM engines honour the custom prompt
     unofficial: bool = False     # fragile / ToS-grey: UI shows a warning
     max_batch: int = 20          # sentences per request
+    auto_source: bool = False    # may the source language be "auto" (detected by the service)?
+    official: bool = False       # documented public API (needs a key) vs. web endpoint used without one
 
     def __init__(self, http: HttpClient | None = None):
         self.http = http or HttpClient()

@@ -17,7 +17,7 @@ def _session() -> requests.Session:
     s = getattr(_local, "s", None)
     if s is None:
         s = _local.s = requests.Session()
-        s.headers["User-Agent"] = "Transia-SpeechStudio/0.2"
+        s.headers["User-Agent"] = "Transia-SpeechStudio/0.3"
     return s
 
 

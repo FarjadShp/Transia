@@ -29,3 +29,11 @@ class BadResponseError(EngineError):
 
 class Cancelled(EngineError):
     """The text this request was for is gone (region changed / paused): stop, do not retry, do not count as a failure."""
+
+
+class UnsupportedLanguageError(EngineError):
+    """The service does not offer this language pair (e.g. Persian): retrying cannot help."""
+
+
+class QuotaError(EngineError):
+    """The account quota is used up (DeepL 456): retrying cannot help until the quota resets."""

@@ -16,6 +16,7 @@ the ONNX sessions, because RapidOCR silently falls back to CPU when a GPU one is
 from __future__ import annotations
 
 import logging
+import threading
 import time
 
 import numpy as np
@@ -46,6 +47,8 @@ def available_providers() -> list[str]:
 
 class RapidOcrEngine(OcrEngine):
     name = "rapidocr"
+
+    _infer_lock = threading.Lock()      # one inference at a time, across ALL instances (see read)
 
     def __init__(self, provider: str = "cpu", min_confidence: float = 0.5, upscale_below: int = 24,
                  factory=None, side_len: int = TUNED["limit_side_len"]):
@@ -108,7 +111,10 @@ class RapidOcrEngine(OcrEngine):
     def read(self, frame: np.ndarray) -> OcrResult:
         t0 = time.perf_counter()
         img, scale = self._prepare(frame)
-        raw = self._engine(img)
+        # The ONNX sessions are shared and not safe for two simultaneous runs: the live loop and "translate once" (another
+        # thread) calling at the same moment crashed the whole process with a native access violation (crash.log).
+        with self._infer_lock:
+            raw = self._engine(img)
         lines = [l for l in self._parse(raw, scale) if l.confidence >= self.min_confidence and l.text.strip()]
         return OcrResult(order_lines(lines), (time.perf_counter() - t0) * 1000)
 

@@ -16,7 +16,7 @@ import threading
 import requests
 from requests.adapters import HTTPAdapter
 
-from .errors import AuthError, BadResponseError, EngineError, NetworkError, RateLimitError, ServerError
+from .errors import AuthError, BadResponseError, EngineError, NetworkError, QuotaError, RateLimitError, ServerError
 
 _SECRET = re.compile(r"(key=)[^&\s\"']+|(Bearer\s+)[A-Za-z0-9._\-]+", re.I)
 Timeout = tuple[float, float]
@@ -27,7 +27,7 @@ def redact(text: str) -> str:
 
 
 class HttpClient:
-    def __init__(self, timeout: Timeout = (6.0, 30.0), user_agent: str = "Transia/0.2"):
+    def __init__(self, timeout: Timeout = (6.0, 30.0), user_agent: str = "Transia/0.3"):
         self.timeout, self.user_agent = timeout, user_agent
         self._local = threading.local()
 
@@ -42,12 +42,19 @@ class HttpClient:
             self._local.session = s
         return s
 
-    def post_json(self, url: str, body: dict, headers: dict[str, str] | None = None, timeout: Timeout | None = None):
+    def post_json(self, url: str, body, headers: dict[str, str] | None = None, timeout: Timeout | None = None, params=None):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        return self._send("POST", url, data=data, headers={"Content-Type": "application/json", **(headers or {})}, timeout=timeout)
+        return self._send("POST", url, data=data, params=params, headers={"Content-Type": "application/json", **(headers or {})}, timeout=timeout)
+
+    def post_body(self, url: str, body: str, headers: dict[str, str] | None = None, timeout: Timeout | None = None):
+        """POST an already serialised JSON string byte-for-byte (some services are picky about the exact text)."""
+        return self._send("POST", url, data=body.encode("utf-8"), headers={"Content-Type": "application/json", **(headers or {})}, timeout=timeout)
 
     def get_json(self, url: str, headers: dict[str, str] | None = None, timeout: Timeout | None = None):
         return self._send("GET", url, headers=headers or {}, timeout=timeout)
+
+    def get_text(self, url: str, headers: dict[str, str] | None = None, timeout: Timeout | None = None) -> str:
+        return self._send("GET", url, headers=headers or {}, timeout=timeout, parse="text")
 
     def post_form(self, url: str, data: dict | None = None, params=None, headers: dict[str, str] | None = None,
                   timeout: Timeout | None = None):
@@ -62,7 +69,7 @@ class HttpClient:
         except requests.RequestException:
             return False
 
-    def _send(self, method: str, url: str, *, data=None, params=None, headers=None, timeout=None):
+    def _send(self, method: str, url: str, *, data=None, params=None, headers=None, timeout=None, parse: str = "json"):
         last: Exception | None = None
         for attempt in (0, 1):                                       # a pooled connection may have gone stale: retry once
             try:
@@ -89,9 +96,13 @@ class HttpClient:
                 raise AuthError(f"خطای احراز هویت ({code}): {detail}")
             if code == 429:
                 raise RateLimitError(f"محدودیت نرخ درخواست (429): {detail}", retry_after=retry)
+            if code == 456:
+                raise QuotaError(f"سهمیه‌ی سرویس تمام شده است (456): {detail}")
             if code >= 500:
                 raise ServerError(f"خطای سرور ({code}): {detail}", retry_after=retry)
             raise EngineError(f"خطای درخواست ({code}): {detail}")
+        if parse == "text":
+            return resp.text.strip()
         try:
             return resp.json()
         except ValueError:

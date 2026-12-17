@@ -37,20 +37,21 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setQuitOnLastWindowClosed(False)
-    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    from .i18n import install_shims
+    install_shims()                                   # constant UI text follows the UI language (see i18n/__init__.py)
 
     lock = QLockFile(str(d / "transia.lock"))
     lock.setStaleLockTime(0)
     if not lock.tryLock(200):
-        QMessageBox.information(None, APP_NAME, "Transia از قبل در حال اجراست (آیکن آن را در نوار وظیفه ببینید).")
+        QMessageBox.information(None, APP_NAME, "Transia is already running (look for its icon in the taskbar).  |  Transia از قبل در حال اجراست.")
         return 0
 
     from .overlay.render import load_fonts
-    from .ui.kit import QSS, install_wheel_guard
+    from .ui.kit import install_wheel_guard
     from .ui.main_window import LOGO, MainWindow
     load_fonts()
     app.setFont(QFont("Vazirmatn", 10))
-    app.setStyleSheet(QSS)
+    # the style sheet comes from ThemeManager (System / Light / Dark), which MainWindow creates and applies
     install_wheel_guard(app)
     if LOGO.exists():
         app.setWindowIcon(QIcon(str(LOGO)))

@@ -7,7 +7,7 @@
     <a href="https://github.com/FarjadShp/Transia/releases">دریافت نسخه‌ها</a> ·
     <a href="https://github.com/FarjadShp/Transia/issues">گزارش مشکل و پیشنهاد</a>
   </p>
-  <p><img src="https://img.shields.io/badge/version-0.2.0-5865F2" alt="نسخه ۰٫۲٫۰" />
+  <p><img src="https://img.shields.io/badge/version-0.3.0-5865F2" alt="نسخه ۰٫۳٫۰" />
   <img src="https://img.shields.io/badge/platform-Windows%2011-0078D4" alt="ویندوز ۱۱" />
   <img src="https://img.shields.io/badge/Python-3.12%2064--bit-3776AB" alt="پایتون ۳٫۱۲" /></p>
 </div>
@@ -220,6 +220,6 @@ python -m pytest -q tests
 
 ترنسیا از کتابخانه‌ها و فایل‌های شخص ثالث استفاده می‌کند که هرکدام مجوز مخصوص خود را دارند. فونت همراه برنامه، Vazirmatn، تحت مجوز **SIL Open Font License 1.1** منتشر شده و فایل مجوز آن در مسیر `transia/assets/fonts/` قرار دارد.
 
-در حال حاضر برای کد منبع خود Transia مجوز سراسری انتخاب نشده است. بنابراین عمومی بودن مخزن به‌تنهایی به معنی اجازه‌ی استفاده‌ی مجدد، تغییر یا توزیع مجدد کد نیست. اجزای شخص ثالث همچنان تابع مجوزهای خود هستند. موتور Piper به‌صورت جداگانه و با درخواست کاربر دریافت می‌شود و مجوز آن GPL-3.0-or-later است؛ پیش از توزیع مجدد، مجوز Piper و مجوز مدل صوتی مورد استفاده را نیز بررسی کنید.
+اجزای شخص ثالث همچنان تابع مجوزهای خود هستند. موتور Piper به‌صورت جداگانه و با درخواست کاربر دریافت می‌شود و مجوز آن GPL-3.0-or-later است؛ پیش از توزیع مجدد، مجوز Piper و مجوز مدل صوتی مورد استفاده را نیز بررسی کنید.
 
 </div>

@@ -13,6 +13,7 @@ from .. import APP_NAME, AUTHORS, __version__
 from ..core import libinfo
 from ..core.profiles import DEFAULT_LABEL, ProfileError
 from ..core.updater import RELEASES_URL
+from ..i18n import tr, trf
 from .kit import Card, Page, button_grid, choose, confirm, label
 
 PERMISSIONS = [
@@ -345,20 +346,20 @@ class AboutPage(Page):
         rows = []
         for r in rows_:
             link = f"<a href='{r.home}'>{r.home.replace('https://', '')}</a>"
-            note = f"<br><span style='color:#8892a6'>{r.lib.note}</span>" if r.lib.note else ""
-            rows.append(f"<tr><td {td}><b>{r.lib.name}</b></td><td {td} dir='ltr'>{r.version}</td><td {td}>{r.lib.purpose}{note}</td>"
+            note = f"<br><i>{tr(r.lib.note)}</i>" if r.lib.note else ""
+            rows.append(f"<tr><td {td}><b>{r.lib.name}</b></td><td {td} dir='ltr'>{r.version}</td><td {td}>{tr(r.lib.purpose)}{note}</td>"
                         f"<td {td} dir='ltr'>{r.license}</td><td {td} dir='ltr'>{link}</td></tr>")
         from pathlib import Path
         font = Path(__file__).resolve().parent.parent / "assets" / "fonts" / "Vazirmatn-Regular.ttf"
         fl = libinfo.FONT_LIB
-        rows.append(f"<tr><td {td}><b>{fl.name}</b></td><td {td} dir='ltr'>{libinfo.font_version(font) or '—'}</td><td {td}>{fl.purpose}</td>"
+        rows.append(f"<tr><td {td}><b>{fl.name}</b></td><td {td} dir='ltr'>{libinfo.font_version(font) or '—'}</td><td {td}>{tr(fl.purpose)}</td>"
                     f"<td {td} dir='ltr'>{fl.license}</td><td {td} dir='ltr'><a href='{fl.home}'>{fl.home.replace('https://', '')}</a></td></tr>")
-        head = f"<tr><th {td}>نام</th><th {td}>نسخه</th><th {td}>کاربرد</th><th {td}>مجوز</th><th {td}>پیوند</th></tr>"
+        head = f"<tr><th {td}>{tr('نام')}</th><th {td}>{tr('نسخه')}</th><th {td}>{tr('کاربرد')}</th><th {td}>{tr('مجوز')}</th><th {td}>{tr('پیوند')}</th></tr>"
         self.libs_html.setText(f"<table width='100%'>{head}{''.join(rows)}</table>")
-        self.libs_missing.setText("در این محیط نصب نیستند (و پس فعال هم نیستند): " + "، ".join(m.name + (" (فقط ویندوز)" if m.platform else "") for m in missing) if missing else "")
+        self.libs_missing.setText("در این محیط نصب نیستند (و پس فعال هم نیستند): " + tr("، ").join(m.name + (tr(" (فقط ویندوز)") if m.platform else "") for m in missing) if missing else "")
         self.libs_missing.setVisible(bool(missing))
-        self.internal_html.setText("<br>".join(f"•  <b>{n}</b> — {d}" for n, d in libinfo.INTERNAL))
-        self.services_html.setText("<br>".join(f"•  <b>{n}</b> — {d}" for n, d in libinfo.SERVICES))
+        self.internal_html.setText("<br>".join(f"•  <b>{tr(n)}</b> — {tr(d)}" for n, d in libinfo.INTERNAL))
+        self.services_html.setText("<br>".join(f"•  <b>{tr(n)}</b> — {tr(d)}" for n, d in libinfo.SERVICES))
         rt = getattr(getattr(self.app, "speech", None), "engines", {}).get("piper")
         info = rt.rt.info() if rt is not None and rt.rt.is_installed() else None
         prow = libinfo.piper_runtime_rows(info)

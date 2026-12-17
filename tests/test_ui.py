@@ -17,10 +17,10 @@ from transia.overlay.render import load_fonts  # noqa: E402
 from transia.ui.kit import HotkeyEdit, QSS, key_event_to_text  # noqa: E402
 from transia.ui.main_window import MainWindow  # noqa: E402
 from transia.ui.pages_a import EnginesPage, HomePage, RegionsPage  # noqa: E402
-from transia.ui.pages_b import AppearancePage, GeneralPage, HotkeysPage, PromptsPage, TMPage  # noqa: E402
+from transia.ui.pages_b import AppearancePage, GeneralPage, PromptsPage, TMPage  # noqa: E402
 from transia.ui.pages_c import AboutPage, ProfilesPage  # noqa: E402
 
-IDX = {0: HomePage, 1: EnginesPage, 2: RegionsPage, 3: TMPage, 4: AppearancePage, 5: PromptsPage, 6: HotkeysPage, 7: GeneralPage}
+IDX = {0: HomePage, 1: EnginesPage, 2: RegionsPage, 3: TMPage, 4: AppearancePage, 5: PromptsPage, 7: GeneralPage}
 
 OUT = Path(os.environ.get("TRANSIA_SHOTS", "/tmp/transia_shots"))
 
@@ -47,8 +47,8 @@ def win(tmp_path, qapp):
 def test_all_pages_build_render_and_screenshots(win):
     w, core, _ = win
     OUT.mkdir(exist_ok=True)
-    assert w.nav.count() == 11          # 0.2.0: + «استودیوی گفتار»
-    for i in range(w.nav.count()):
+    assert w.nav.count() == 8 and len(w.pages) == 10          # 0.3.0: menu list = 8; General settings + About are the two round buttons
+    for i in range(len(w.pages)):
         w.show_page(i)
         QTest.qWait(30)
         w.grab().save(str(OUT / f"page{i}.png"))
@@ -87,7 +87,7 @@ def test_engines_page_saves_keys_securely_and_settings(win):
     assert core.settings.get("engines.openai.params") == {"max_completion_tokens": 300}
     p.oa_params.setText("{broken")
     p.oa_params.editingFinished.emit()
-    assert core.settings.get("engines.openai.params") == {"max_completion_tokens": 300} and "ff7b7b" in p.oa_params.styleSheet()
+    assert core.settings.get("engines.openai.params") == {"max_completion_tokens": 300} and p.oa_params.property("state") == "err"
     p.combo.setCurrentIndex(p.combo.findData("local_ai"))
     p.la_model.setCurrentText("qwen3:8b"); p.la_model.lineEdit().editingFinished.emit()
     assert core.current_engine().model == "qwen3:8b"
@@ -272,16 +272,16 @@ def test_hotkey_capture_and_conversion():
     assert key_event_to_text(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Control, Qt.KeyboardModifier.ControlModifier)) is None
     e = HotkeyEdit("")
     key(e, Qt.Key.Key_A)                                                           # bare letter: refused
-    assert e.text() == "" and "ff7b7b" in e.styleSheet()
+    assert e.text() == "" and e.property("state") == "err"
     got = []
     e.committed.connect(got.append)
     key(e, Qt.Key.Key_K, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
-    assert e.text() == "Ctrl+Shift+K" and got == ["Ctrl+Shift+K"] and e.styleSheet() == ""
+    assert e.text() == "Ctrl+Shift+K" and got == ["Ctrl+Shift+K"] and not e.property("state")
 
 
 def test_hotkeys_page_conflict_and_apply(win):
     w, core, _ = win
-    p = w.page(IDX[6])
+    p = w.page(IDX[7]).shortcuts                                              # 0.3.0: shortcuts live in the general settings
     p.edits["pause"].setText("Ctrl+Alt+T")                                          # duplicates toggle_live
     p._mark_dirty()
     assert not p.apply_btn.isEnabled() and "تداخل" in p.status["pause"].text()
@@ -328,7 +328,7 @@ def test_every_page_fits_a_small_window_without_horizontal_clipping(win):
     w, core, _ = win
     w.resize(800, 560)
     QTest.qWait(30)
-    for i in range(w.nav.count()):
+    for i in range(len(w.pages)):
         w.show_page(i)
         QTest.qWait(20)
         viewport = w.stack.currentWidget().viewport().width()
@@ -352,7 +352,7 @@ def test_side_margin_is_the_same_whether_or_not_the_page_scrolls(win):
     w.resize(1000, 900)                                            # tall window: short pages do not need to scroll
     QTest.qWait(30)
     gutters, scrolls = set(), []
-    for i in range(w.nav.count()):
+    for i in range(len(w.pages)):
         w.show_page(i)
         QTest.qWait(20)
         sc = w.stack.currentWidget()

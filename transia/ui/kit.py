@@ -9,72 +9,36 @@ from PySide6.QtWidgets import (QSizePolicy, QAbstractScrollArea, QAbstractSpinBo
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget)
 
 from ..core.hotkeys import parse_hotkey
+from ..i18n import i18n
 
-ACCENT = "#4fd1ff"
-ICONS = (Path(__file__).resolve().parent.parent / "assets" / "icons").as_posix()
-QSS = f"""
-* {{ font-family: 'Vazirmatn'; font-size: 13px; color: #e8ecf3; }}
-QMainWindow, QDialog {{ background: #11141b; }}
-QWidget#page {{ background: #11141b; }}
-QScrollArea {{ background: #11141b; border: none; }}
-QScrollArea > QWidget > QWidget {{ background: #11141b; }}
-QListWidget#nav {{ background: #0c0f15; border: none; padding: 8px; outline: 0; min-width: 168px; max-width: 168px; }}
-QListWidget#nav::item {{ padding: 8px 12px; border-radius: 9px; margin: 1px 0; color: #aab3c5; }}
-QListWidget#nav::item:selected {{ background: #1b2331; color: {ACCENT}; }}
-QListWidget#nav::item:hover {{ background: #161c28; }}
-QFrame#card {{ background: #181d28; border: 1px solid #232b3b; border-radius: 12px; }}
-QLabel#h1 {{ font-size: 20px; font-weight: 700; }}
-QLabel#h2 {{ font-size: 14px; font-weight: 700; color: {ACCENT}; }}
-QLabel#muted {{ color: #8892a6; }}
-QLabel#warn {{ color: #ffc266; }}
-QPushButton {{ background: #222b3d; border: 1px solid #2c374d; border-radius: 8px; padding: 7px 14px; }}
-QPushButton:hover {{ background: #2a3550; }}
-QPushButton:disabled {{ color: #5d667a; background: #1a2030; }}
-QPushButton#primary {{ background: {ACCENT}; color: #04202b; border: none; font-weight: 700; padding: 10px 22px; }}
-QPushButton#primary:hover {{ background: #7ddfff; }}
-QPushButton#danger {{ background: #3a1e26; border-color: #5a2a36; }}
-QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTableWidget, QListWidget#plain {{
-    background: #0f131b; border: 1px solid #2a3347; border-radius: 8px; padding: 6px 8px; selection-background-color: #25456a; }}
-QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
-QComboBox QAbstractItemView {{ background: #0f131b; border: 1px solid #2a3347; selection-background-color: #25456a; }}
-QHeaderView::section {{ background: #141926; border: none; padding: 6px; color: #aab3c5; }}
-QTableWidget {{ gridline-color: #1d2433; }}
-QSpinBox, QDoubleSpinBox {{ padding-left: 34px; padding-right: 34px; min-height: 22px; }}
-QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: center right; width: 30px; height: 28px;
-    background: #222b3d; border: 1px solid #2c374d; border-radius: 6px; margin: 2px; }}
-QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: center left; width: 30px; height: 28px;
-    background: #222b3d; border: 1px solid #2c374d; border-radius: 6px; margin: 2px; }}
-QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{ background: #2a3550; }}
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url({ICONS}/plus.png); width: 14px; height: 14px; }}
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url({ICONS}/minus.png); width: 14px; height: 14px; }}
-QSpinBox::up-arrow:hover, QDoubleSpinBox::up-arrow:hover {{ image: url({ICONS}/plus-hover.png); }}
-QSpinBox::down-arrow:hover, QDoubleSpinBox::down-arrow:hover {{ image: url({ICONS}/minus-hover.png); }}
-QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center left; width: 30px; border: none; }}
-QComboBox::down-arrow {{ image: url({ICONS}/chevron-down.png); width: 14px; height: 14px; }}
-QSlider::groove:horizontal {{ height: 5px; background: #2a3347; border-radius: 2px; }}
-QSlider::handle:horizontal {{ background: {ACCENT}; width: 16px; margin: -6px 0; border-radius: 8px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1px solid #3a4560; background: #0f131b; }}
-QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
-QScrollBar:vertical {{ background: #0c0f15; width: 13px; margin: 0; }}
-QScrollBar::handle:vertical {{ background: #4a5775; border-radius: 5px; min-height: 36px; margin: 2px; }}
-QScrollBar::handle:vertical:disabled {{ background: transparent; }}
-QScrollBar::handle:vertical:hover {{ background: {ACCENT}; }}
-QScrollBar:horizontal {{ background: #0c0f15; height: 13px; margin: 0; }}
-QScrollBar::handle:horizontal {{ background: #4a5775; border-radius: 5px; min-width: 36px; margin: 2px; }}
-QScrollBar::handle:horizontal:hover {{ background: {ACCENT}; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
-QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
-"""
+from .theme import ASSETS_ICONS, DARK, build_qss, set_state  # noqa: F401  (re-exported for the pages)
+
+ACCENT = DARK.accent
+ICONS = ASSETS_ICONS.as_posix()
+QSS = build_qss(DARK)                  # kept for callers/tests that want a ready dark style sheet; the live one comes from ThemeManager
 
 
-RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute
+RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute      # RTL start edge
+LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute
+
+
+def align_start():
+    """Text hugs the START edge of the UI language: right for RTL languages (Persian), left for LTR ones - whatever its script."""
+    return RIGHT if i18n.rtl else LEFT
+
+
+def realign(root: QWidget) -> None:
+    """Re-apply the start alignment after the UI language (and therefore the writing direction) changed."""
+    for l in root.findChildren(QLabel):
+        if l.property("start_aligned"):
+            l.setAlignment(align_start())
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
     """Persian UI: text hugs the RIGHT edge whatever its script (Latin text would otherwise sit on the left)."""
     l = QLabel(text)
-    l.setAlignment(RIGHT)
+    l.setAlignment(align_start())
+    l.setProperty("start_aligned", True)
     if name:
         l.setObjectName(name)
     l.setWordWrap(wrap)
@@ -100,12 +64,14 @@ class Card(QFrame):
         h = QHBoxLayout()
         h.setSpacing(10)
         lab = QLabel(text)
-        lab.setAlignment(RIGHT)
+        lab.setAlignment(align_start())
+        lab.setProperty("start_aligned", True)
         lab.setMinimumWidth(140)
         h.addWidget(lab)
         for i, w in enumerate(widgets):
             if isinstance(w, QLabel):
-                w.setAlignment(RIGHT)
+                w.setAlignment(align_start())
+                w.setProperty("start_aligned", True)
             h.addWidget(w, 1 if (stretch_last and i == len(widgets) - 1) else 0)
         self.v.addLayout(h)
         return h
@@ -243,9 +209,9 @@ class HotkeyEdit(QLineEdit):
             parse_hotkey(txt)
         except ValueError as exc:
             self.setToolTip(str(exc))
-            self.setStyleSheet("border-color: #ff7b7b;")
+            set_state(self, "err")
             return
-        self.setStyleSheet("")
+        set_state(self, "")
         self.setToolTip("")
         self.setText(txt)
         self.committed.emit(txt)
@@ -287,6 +253,18 @@ def compact_combos(root: QWidget) -> None:
         c.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         c.setMinimumContentsLength(10)
         c.setMinimumWidth(120)                      # editable combos otherwise take the width of their placeholder text
+
+
+def uniform_controls(root: QWidget, width: int = 340, height: int = 38) -> None:
+    """Give every combo box and number box under ``root`` one width and one height (tidier settings rows).
+    Only the size and the value alignment change; values, signals and behaviour are untouched."""
+    from PySide6.QtWidgets import QAbstractSpinBox, QComboBox
+    for c in root.findChildren(QComboBox) + root.findChildren(QAbstractSpinBox):
+        if isinstance(c, QComboBox) and c.isEditable():
+            continue
+        c.setFixedSize(width, height)
+        if isinstance(c, QAbstractSpinBox):
+            c.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
 
 class PreviewLabel(QLabel):
@@ -346,10 +324,11 @@ def install_wheel_guard(app: QApplication) -> WheelGuard:
 # ---- confirmation dialogs (module-level so tests can replace them) -------------------------------------------------------
 def confirm(parent, title: str, text: str, yes_text: str = "بله", no_text: str = "انصراف", danger: bool = True) -> bool:
     box = QMessageBox(parent)
+    title, text, yes_text, no_text = (i18n.tr(x) for x in (title, text, yes_text, no_text))
     box.setIcon(QMessageBox.Icon.Warning if danger else QMessageBox.Icon.Question)
     box.setWindowTitle(title)
     box.setText(text)
-    box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    box.setLayoutDirection(i18n.layout_direction())
     yes = box.addButton(yes_text, QMessageBox.ButtonRole.DestructiveRole if danger else QMessageBox.ButtonRole.AcceptRole)
     no = box.addButton(no_text, QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(no)                                     # Enter never confirms a destructive action
@@ -360,10 +339,12 @@ def confirm(parent, title: str, text: str, yes_text: str = "بله", no_text: st
 def choose(parent, title: str, text: str, options: list[str], cancel_text: str = "انصراف") -> int | None:
     """Several actions + cancel. Returns the index of the chosen option or None."""
     box = QMessageBox(parent)
+    title, text, cancel_text = i18n.tr(title), i18n.tr(text), i18n.tr(cancel_text)
+    options = [i18n.tr(o) for o in options]
     box.setIcon(QMessageBox.Icon.Warning)
     box.setWindowTitle(title)
     box.setText(text)
-    box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    box.setLayoutDirection(i18n.layout_direction())
     btns = [box.addButton(o, QMessageBox.ButtonRole.DestructiveRole) for o in options]
     cancel = box.addButton(cancel_text, QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(cancel)
@@ -381,3 +362,44 @@ def side_button(btn: QPushButton) -> QPushButton:
 def wide_field(w: QWidget) -> QWidget:
     w.setSizePolicy(QSizePolicy.Policy.Expanding, w.sizePolicy().verticalPolicy())
     return w
+
+
+def round_icon(kind: str, color: str, size: int = 22):
+    """Vector icon for the round sidebar buttons, drawn in the theme's colour: 'gear' or 'help' (question mark)."""
+    import math
+    from PySide6.QtCore import QPointF, QRectF
+    from PySide6.QtGui import QBrush, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
+    scale = 2
+    pm = QPixmap(size * scale, size * scale)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    c = QColor(color)
+    cx = cy = size * scale / 2
+    if kind == "gear":
+        path = QPainterPath()
+        teeth, r_out, r_in = 8, size * scale * 0.46, size * scale * 0.34
+        pts = []
+        for i in range(teeth * 2):
+            a0 = math.pi * i / teeth
+            for da, r in ((-0.22, r_in if i % 2 else r_out), (0.22, r_in if i % 2 else r_out)):
+                pts.append(QPointF(cx + r * math.cos(a0 + da * math.pi / teeth * 1.6), cy + r * math.sin(a0 + da * math.pi / teeth * 1.6)))
+        path.addPolygon(__import__("PySide6.QtGui", fromlist=["QPolygonF"]).QPolygonF(pts))
+        path.closeSubpath()
+        hole = QPainterPath()
+        hole.addEllipse(QPointF(cx, cy), size * scale * 0.15, size * scale * 0.15)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(c))
+        p.drawPath(path.subtracted(hole))
+    else:
+        p.setPen(QPen(c, size * scale * 0.09))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawEllipse(QRectF(size * scale * 0.08, size * scale * 0.08, size * scale * 0.84, size * scale * 0.84))
+        f = QFont("Vazirmatn")
+        f.setPixelSize(int(size * scale * 0.56))
+        f.setBold(True)
+        p.setFont(f)
+        p.drawText(QRectF(0, 0, size * scale, size * scale), Qt.AlignmentFlag.AlignCenter, "?")
+    p.end()
+    pm.setDevicePixelRatio(scale)
+    return QIcon(pm)

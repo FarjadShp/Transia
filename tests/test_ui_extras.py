@@ -51,7 +51,7 @@ def test_model_list_is_remembered_and_errors_are_shown(win):
     combo, btn, status = p._models["openai"]
     btn.click()
     assert pump_until(lambda: btn.isEnabled(), 5)
-    assert "ناموفق" in status.text() and "ff8a8a" in status.styleSheet() and combo.count() == 0
+    assert "ناموفق" in status.text() and status.property("state") == "err" and combo.count() == 0
     core._http = Net({"data": [{"id": "gpt-5.1"}, {"id": "text-embedding-3-small"}]})
     p.oa_model.setCurrentText("typo-model"); p.oa_model.lineEdit().editingFinished.emit()
     btn.click()

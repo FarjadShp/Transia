@@ -313,7 +313,7 @@ def test_spin_buttons_have_plus_and_minus_icons(qapp):
 def test_no_text_mentions_other_programs_or_a_browser(win):
     w, core, _ = win
     bad = ("Luna", "لونا", "Chrome", "کروم")
-    for i in range(w.nav.count()):
+    for i in range(len(w.pages)):
         w.show_page(i)
         for widget in w.pages[i].findChildren(QWidget):
             texts = []

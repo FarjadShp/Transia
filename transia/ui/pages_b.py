@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QImage, QLinearGradient, QPainter, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QHeaderView, QInputDialog,
                                QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton,
                                QSpinBox, QTableWidget, QTableWidgetItem)
 
@@ -23,7 +23,10 @@ from ..core.tm import TMError
 from ..overlay.manager import build_segments
 from ..overlay.render import render_subtitle
 from ..overlay.style import SubtitleStyle
-from .kit import Card, ColorButton, HotkeyEdit, LabeledSlider, Page, PreviewLabel, button_grid, confirm, label, selected_row, selected_rows, wide_field
+from ..i18n import i18n, tr, trf
+from .theme import MODES
+from .kit import (Card, ColorButton, HotkeyEdit, LabeledSlider, Page, PreviewLabel, button_grid, confirm, label, selected_row, selected_rows,
+                  set_state, uniform_controls, wide_field)
 
 SAMPLE_SPEAKER, SAMPLE_TEXT = "JASON", "کجا داری می‌ری؟ همین‌جا بمون، الان برمی‌گردم و همه‌چیز رو توضیح می‌دم."
 
@@ -512,7 +515,7 @@ class TMPage(Page):
 
     def _update_pager(self) -> None:
         cur = self.offset // self.PAGE + 1
-        self.page_label.setText(f"صفحه‌ی {cur} از {self.pages()}   ({self.total:,} نتیجه)")
+        self.page_label.setText(trf("صفحه‌ی {cur} از {n}   ({total} نتیجه)", cur=cur, n=self.pages(), total=f"{self.total:,}"))
         self.b_prev.setEnabled(self.offset > 0)                         # first page: nothing before it
         self.b_next.setEnabled(self.offset + self.PAGE < self.total)    # last page: nothing after it
 
@@ -615,43 +618,64 @@ class TMPage(Page):
         self._reset()
 
 
-class HotkeysPage(Page):
+class ShortcutsCard(Card):
+    """Keyboard shortcuts, shown inside the general settings. Same behaviour as before; the layout is a strict grid
+    (title | key box, status line underneath) so every row has the same size, spacing and alignment at any window width."""
     TITLES = {"toggle_live": "فعال/غیرفعال کردن ترجمه زنده", "select_region": "انتخاب محدوده‌ی ترجمه دائمی",
               "translate_once": "ترجمه یک‌باره", "toggle_overlay": "نمایش/مخفی کردن ترجمه",
               "pause": "توقف / ادامه پردازش", "open_settings": "باز کردن تنظیمات"}
+    KEY_WIDTH = 200
 
     def __init__(self, app):
         super().__init__("میانبرها", "روی هر کادر کلیک کنید و ترکیب کلید را بزنید. تداخل‌ها و میانبرهای اشغال‌شده گزارش می‌شوند")
         self.app = app
-        c = Card()
         self.edits: dict[str, HotkeyEdit] = {}
         self.status: dict[str, QLabel] = {}
-        for action, title in self.TITLES.items():
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(4)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnMinimumWidth(1, self.KEY_WIDTH)
+        for i, (action, title) in enumerate(self.TITLES.items()):
             e = HotkeyEdit(app.settings.get(f"hotkeys.{action}", DEFAULTS["hotkeys"][action]))
+            e.setFixedWidth(self.KEY_WIDTH)
             e.committed.connect(lambda _t: self._mark_dirty())
-            st = label("", "muted")
+            st = label("", "muted", True)
+            st.hide()
             self.edits[action], self.status[action] = e, st
-            c.row(title, e, st)
+            lab = label(title, wrap=True)
+            grid.addWidget(lab, i * 3, 0)
+            grid.addWidget(e, i * 3, 1)
+            grid.addWidget(st, i * 3 + 1, 0, 1, 2)
+            grid.setRowMinimumHeight(i * 3 + 2, 6)                       # the same gap after every shortcut
+        self.add(grid)
         h = QHBoxLayout()
         self.apply_btn = QPushButton("ذخیره و اعمال")
         self.apply_btn.setObjectName("primary")
         self.apply_btn.clicked.connect(self.apply)
-        reset = QPushButton("بازگردانی پیش‌فرض‌ها")
-        reset.clicked.connect(self._reset)
+        self.reset_btn = QPushButton("بازگردانی پیش‌فرض‌ها")
+        self.reset_btn.clicked.connect(self._reset)
         h.addWidget(self.apply_btn)
-        h.addWidget(reset)
+        h.addWidget(self.reset_btn)
         h.addStretch(1)
-        c.add(h)
+        self.add(h)
         self.summary = label("", "muted", True)
-        c.add(self.summary)
-        self.body.addWidget(c)
+        self.add(self.summary)
         app.hotkeys_applied.connect(self._show_status)
+
+    def _set_status(self, action: str, text: str, state: str = "") -> None:
+        lab = self.status[action]
+        lab.setText(text)
+        set_state(lab, state)
+        lab.setVisible(bool(text))
 
     def _mark_dirty(self) -> None:
         conflicts = find_conflicts({a: e.text() for a, e in self.edits.items()})
-        for a, st in self.status.items():
-            st.setText("تداخل با: " + "، ".join(self.TITLES[o] for o in conflicts[a]) if a in conflicts else "")
-            st.setStyleSheet("color: #ff8a8a;" if a in conflicts else "")
+        for a in self.status:
+            if a in conflicts:
+                self._set_status(a, tr("تداخل با: ") + tr("، ").join(tr(self.TITLES[o]) for o in conflicts[a]), "err")
+            else:
+                self._set_status(a, "")
         self.summary.setText("تغییرات هنوز اعمال نشده است." if not conflicts else "ابتدا تداخل‌ها را برطرف کنید.")
         self.apply_btn.setEnabled(not conflicts)
 
@@ -665,30 +689,48 @@ class HotkeysPage(Page):
             try:
                 self.app.settings.set(f"hotkeys.{a}", parse_hotkey(e.text()).text, save=False)
             except ValueError as exc:
-                self.status[a].setText(str(exc))
+                self._set_status(a, str(exc), "err")
                 return
         self.app.settings.save()
         self.app.apply_hotkeys()
 
     def _show_status(self, st: dict) -> None:
         bad = 0
-        for a, lab in self.status.items():
+        for a in self.status:
             s = st.get(a, "")
             if s == "ok":
-                lab.setText("فعال ✓")
-                lab.setStyleSheet("color: #7ee8a6;")
+                self._set_status(a, "فعال ✓", "ok")
             else:
                 bad += 1
-                msg = "این ترکیب توسط برنامه‌ی دیگری استفاده می‌شود؛ ترکیب دیگری انتخاب کنید." if s == "taken" else s
-                lab.setText(msg)
-                lab.setStyleSheet("color: #ff8a8a;")
-        self.summary.setText("همه‌ی میانبرها فعال شد ✓" if not bad else f"{bad} میانبر فعال نشد.")
+                self._set_status(a, "این ترکیب توسط برنامه‌ی دیگری استفاده می‌شود؛ ترکیب دیگری انتخاب کنید." if s == "taken" else s, "err")
+        self.summary.setText("همه‌ی میانبرها فعال شد ✓" if not bad else trf("{n} میانبر فعال نشد.", n=bad))
 
 
 class GeneralPage(Page):
+    THEME_LABELS = (("همگام با سیستم", "system"), ("روشن", "light"), ("تاریک", "dark"))
+
     def __init__(self, app):
-        super().__init__("تنظیمات عمومی", "بازی، سرعت پردازش، OCR و درباره‌ی برنامه")
+        super().__init__("تنظیمات عمومی", "زبان و ظاهر برنامه، سرعت پردازش، OCR و میانبرها")
         self.app, st = app, app.settings
+        # ---- interface language: always the FIRST card. Independent of the translation (source/target) languages -----------
+        lc = Card("زبان رابط کاربری", "فقط زبان منوها و متن‌های برنامه را عوض می‌کند و به زبان ترجمه‌ی بازی ربطی ندارد. بدون نیاز به راه‌اندازی مجدد اعمال می‌شود.")
+        self.ui_lang = QComboBox()
+        for code, native in i18n.available():
+            self.ui_lang.addItem(native, code)
+        self.ui_lang.setCurrentIndex(max(0, self.ui_lang.findData(i18n.code)))
+        self.ui_lang.currentIndexChanged.connect(self._ui_language_changed)
+        lc.row("زبان", self.ui_lang)
+        self.body.addWidget(lc)
+        # ---- theme ----------------------------------------------------------------------------------------------------------
+        tc = Card("تم برنامه", "«همگام با سیستم» تم ویندوز را دنبال می‌کند و با تغییر آن خودکار عوض می‌شود. انتخاب روشن یا تاریک ثابت می‌ماند.")
+        self.theme_combo = QComboBox()
+        for lab, mode in self.THEME_LABELS:
+            self.theme_combo.addItem(lab, mode)
+        theme = getattr(app, "theme", None)
+        self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(theme.mode if theme else st.get("general.theme", "system"))))
+        self.theme_combo.currentIndexChanged.connect(self._theme_changed)
+        tc.row("تم", self.theme_combo)
+        self.body.addWidget(tc)
         o = Card("OCR و سرعت")
         self.interval = self._spin(40, 1000, st.get("ocr.poll_ms", 120), "ocr.poll_ms", " ms")
         self.gap = self._spin(0, 2000, st.get("ocr.min_gap_ms", 150), "ocr.min_gap_ms", " ms")
@@ -720,6 +762,9 @@ class GeneralPage(Page):
         oc.row("مدت نمایش ترجمه", self.once)
         self.body.addWidget(oc)
 
+        self.shortcuts = ShortcutsCard(app)
+        self.body.addWidget(self.shortcuts)
+
         w = Card("برنامه")
         self.tray = QCheckBox("با بستن پنجره، برنامه در نوار وظیفه (Tray) ادامه دهد")
         self.tray.setChecked(bool(st.get("general.minimize_to_tray", True)))
@@ -728,8 +773,9 @@ class GeneralPage(Page):
         folder = QPushButton("باز کردن پوشه‌ی داده‌ها")
         folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(app.dir))))
         w.add(folder)
-        w.add(label(f"{APP_NAME} {__version__}  —  سازندگان: {AUTHORS}", "muted"))
+        w.add(label(f"{APP_NAME} {__version__}  —  " + tr("سازندگان:") + f" {AUTHORS}", "muted"))
         self.body.addWidget(w)
+        uniform_controls(self)                      # every combo / number box on this page: same width and height
         self.on_show()
         app.ocr_ready.connect(lambda _: self._info())
 
@@ -741,11 +787,24 @@ class GeneralPage(Page):
         s.valueChanged.connect(lambda v: self.app.settings.set(key, int(v)))
         return s
 
+    def _ui_language_changed(self) -> None:
+        code = self.ui_lang.currentData()
+        self.app.settings.set("general.ui_language", code)
+        i18n.set_language(code)                       # MainWindow listens and re-applies text + direction instantly
+
+    def _theme_changed(self) -> None:
+        mode = self.theme_combo.currentData()
+        theme = getattr(self.app, "theme", None)
+        if theme is not None:
+            theme.set_mode(mode)
+        else:
+            self.app.settings.set("general.theme", mode)
+
     def on_show(self) -> None:
         self._info()
 
     def _info(self) -> None:
-        self.ocr_info.setText(self.app.ocr_summary or "در حال آماده‌سازی…")
+        self.ocr_info.setText(self.app.ocr_summary or tr("در حال آماده‌سازی…"))
 
     def _provider_changed(self) -> None:
         self.app.settings.set("ocr.provider", self.provider.currentData())

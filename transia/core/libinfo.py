@@ -59,6 +59,7 @@ INTERNAL = [
 
 SERVICES = [
     ("Google Translate / Yandex Translate", "ترجمه‌ی آنلاین (اختیاری)"),
+    ("DeepL / Microsoft Translator", "ترجمه‌ی آنلاین، بدون کلید (غیررسمی) یا با API رسمی (اختیاری)"),
     ("Google Gemini API / OpenAI API", "ترجمه‌ی هوش مصنوعی (اختیاری) و گفتار (Gemini TTS و OpenAI TTS)"),
     ("Microsoft Edge TTS / Azure Speech", "گفتار آنلاین (اختیاری)"),
     ("GitHub (api.github.com)", "بررسی نسخه‌ی جدید"),

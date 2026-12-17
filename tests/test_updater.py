@@ -12,7 +12,7 @@ def rel(tag, pre=False, draft=False, url=None):
 
 
 def test_current_version_is_0_2_0_and_parses():
-    assert __version__ == "0.2.0" and u.parse_version(__version__) == u.SemVer(0, 2, 0)
+    assert __version__ == "0.3.0" and u.parse_version(__version__) == u.SemVer(0, 3, 0)
 
 
 @pytest.mark.parametrize("a,b", [("0.2.0", "0.1.0"), ("v0.10.0", "0.9.9"), ("1.0.0", "1.0.0-rc.1"), ("1.0.0-rc.2", "1.0.0-rc.1"),

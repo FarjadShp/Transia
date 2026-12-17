@@ -54,7 +54,7 @@ Keep the entire `dist\Transia` directory together. `Transia.exe` is not intended
 - Zip the complete `dist\Transia` folder and attach that ZIP to the GitHub Release.
 - Keep build outputs out of the Git repository; `.gitignore` excludes `build/` and `dist/`.
 
-## Speech Studio and the EXE (0.2.0)
+## Speech Studio and the EXE (since 0.2.0)
 
 The speech engines are optional and are imported lazily, so PyInstaller cannot see them. Decide per build:
 

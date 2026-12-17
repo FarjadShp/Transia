@@ -7,7 +7,7 @@
     <a href="https://github.com/FarjadShp/Transia/releases">Releases</a> ·
     <a href="https://github.com/FarjadShp/Transia/issues">Issues</a>
   </p>
-  <p><img src="https://img.shields.io/badge/version-0.2.0-5865F2" alt="Version 0.2.0" />
+  <p><img src="https://img.shields.io/badge/version-0.3.0-5865F2" alt="Version 0.3.0" />
   <img src="https://img.shields.io/badge/platform-Windows%2011-0078D4" alt="Windows 11" />
   <img src="https://img.shields.io/badge/Python-3.12%2064--bit-3776AB" alt="Python 3.12" /></p>
 </div>
@@ -16,7 +16,7 @@
 
 Transia is a desktop application that reads text from a selected area of your screen, recognizes it with OCR, translates it, and displays the result in a customizable, always-on-top subtitle overlay. It is designed primarily for games, but it can also translate text in other Windows applications.
 
-The project is at **version 0.2.0**. This repository contains the application source code and setup/build instructions. Check [GitHub Releases](https://github.com/FarjadShp/Transia/releases) for downloadable packaged builds, when available.
+The project is at **version 0.3.0**. This repository contains the application source code and setup/build instructions. Check [GitHub Releases](https://github.com/FarjadShp/Transia/releases) for downloadable packaged builds, when available.
 
 ## Highlights
 
@@ -43,9 +43,12 @@ Available routes depend on your configuration and network access:
 | OpenAI-compatible APIs | Provider endpoint, model, and key if required | Can connect to compatible hosted services or local servers. |
 | Ollama / LM Studio | A running local server | Local inference; configure the server URL and model. |
 | Google / Yandex web translation | No API key | Optional unofficial web routes. They may be rate-limited, changed, or unavailable; enable them knowingly in the app. |
+| DeepL (official API) | DeepL API key (a free plan exists) | Official API. Persian availability depends on DeepL for your account; a clear error is shown if refused. |
+| Microsoft Translator (official, Azure) | Azure Translator key (+ region) | Official API. Persian (`fa`) is supported as source and target. |
+| DeepL / Microsoft Translator web routes | No API key | Optional unofficial routes (DeepL web endpoint, Edge translator token). Not guaranteed to stay free, stable or permitted; may be rate-limited or blocked. Keyless DeepL with Persian has not been verified against the live service. |
 | Translation-bank-only mode | Existing saved translations | Reuses the current profile's bank without making a translation request. |
 
-Google and Yandex web routes are not official API integrations and may stop working without notice. For a more stable service, use Google Cloud Translation or a configured AI provider.
+Google, Yandex, DeepL and Microsoft web routes are not official API integrations and may stop working without notice. For a more stable service, use Google Cloud Translation or a configured AI provider.
 
 ## Speech Studio
 
@@ -171,4 +174,4 @@ Transia is developed by **FarjadShp (Ali)** with AI-assisted development support
 
 Transia uses third-party libraries and assets with their own licenses. See the relevant package metadata and license files in the repository. The bundled Vazirmatn font is licensed under **SIL Open Font License 1.1**; its license is included in `transia/assets/fonts/`.
 
-The Transia source code does not currently declare a project-wide license. Until a license is added, public availability of this repository does not automatically grant permission to reuse, modify, or redistribute the project. Third-party components retain their own licenses. Piper is distributed separately by the user-requested optional runtime and is licensed under GPL-3.0-or-later; review its license and the applicable voice-model license before redistribution.
+modify, or redistribute the project. Third-party components retain their own licenses. Piper is distributed separately by the user-requested optional runtime and is licensed under GPL-3.0-or-later; review its license and the applicable voice-model license before redistribution.

@@ -72,7 +72,7 @@ def test_about_has_version_update_card_and_real_library_versions(win):
     w.show_page(AboutPage)
     p = w.page(AboutPage)
     every = "\n".join(l.text() for l in p.findChildren(QLabel))
-    assert __version__ == "0.2.0" and f"نسخه‌ی فعلی: {__version__}" in every
+    assert __version__ == "0.3.0" and f"نسخه‌ی فعلی: {__version__}" in every
     import importlib.metadata as md
     assert md.version("requests") in every and md.version("numpy") in every and "PySide6" in every
     assert "بخش‌های ساخته‌شده توسط Transia" in every and "استودیوی گفتار" in every and "سرویس‌های خارجی" in every
@@ -85,11 +85,11 @@ def test_about_update_states(win):
     w, core, _ = win
     p = w.page(AboutPage)
     w.show()
-    core.updates.finished.emit(UpdateResult("available", "0.2.0", "0.3.0", message="x"))
-    assert p.b_open.isVisibleTo(p) and p.b_open.text() == "مشاهده و دریافت نسخه جدید" and "0.3.0" in p.up_msg.text() and "0.2.0" in p.up_msg.text()
-    core.updates.finished.emit(UpdateResult("up_to_date", "0.2.0", "0.2.0"))
+    core.updates.finished.emit(UpdateResult("available", "0.3.0", "0.4.0", message="x"))
+    assert p.b_open.isVisibleTo(p) and p.b_open.text() == "مشاهده و دریافت نسخه جدید" and "0.3.0" in p.up_msg.text() and "0.3.0" in p.up_msg.text()
+    core.updates.finished.emit(UpdateResult("up_to_date", "0.3.0", "0.3.0"))
     assert not p.b_open.isVisibleTo(p) and "به‌روز" in p.up_msg.text()
-    core.updates.finished.emit(UpdateResult("error", "0.2.0", message="اتصال به GitHub برقرار نشد."))
+    core.updates.finished.emit(UpdateResult("error", "0.3.0", message="اتصال به GitHub برقرار نشد."))
     assert "GitHub" in p.up_msg.text()
     p.auto_up.setChecked(True)
     assert core.settings.get("updates.auto_check") is True
@@ -125,7 +125,7 @@ class _SlowHttp:
         time.sleep(0.15)
         if self.mode == "error":
             raise NetworkError("x")
-        tag = "v0.3.0" if self.mode == "new" else "v0.2.0"
+        tag = "v0.4.0" if self.mode == "new" else "v0.3.0"
         return [{"tag_name": tag, "prerelease": False, "draft": False}]
 
 
